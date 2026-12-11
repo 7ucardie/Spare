@@ -18,7 +18,8 @@ The tests run `tmutil` (reading only) and `git` on this machine, and make throwa
 temp dir, so they only run on macOS. Keep parsing and judging in plain functions with a fixture test:
 `parse_destinations`, `parse_status`, `parse_backups`, `parse_snapshots`, `needs_full_disk_access`,
 `parse_prefs`, `parse_isexcluded`, `headline`, `parse_remotes`, `strip_credentials`, `verdict`,
-`cloud::provider`, `tools::found`, `discover`, `parse_settings`, `build_rows`.
+`cloud::provider`, `tools::found`, `discover`, `parse_settings`, `build_rows`. tests/module.rs runs the
+binary as a module: hello, a first frame, Quit, and quitting when stdin closes.
 
 ## Rules
 
@@ -40,4 +41,7 @@ temp dir, so they only run on macOS. Keep parsing and judging in plain functions
   `take_links`, `menus` and `menu_action` are what the Patina suite builds against: change them together
   with [Patina](https://github.com/7ucardie/Patina). Embedded, a link goes to the host as a `Link`;
   standalone it launches the other app.
+- src/module.rs is the Patina suite's module protocol, copied verbatim from Patina: never edit it here
+  alone; change it in Patina and copy it into every module. `spare --patina-module` serves `App` through
+  it (`serve_module` in src/gui.rs); served, Spare takes its look from Patina and never sets visuals.
 - Comment only the why. Update README.md when a column, filter, action or script changes.

@@ -120,6 +120,12 @@ starts with that search.
 [Patina](https://github.com/7ucardie/Patina). There, Inspect in RustDU and Inspect in Hangar open in
 those sections, and the other sections can ask Spare about a folder.
 
+**As a Patina module**: `spare --patina-module` runs Spare without a window of its own, for Patina to
+show inside its window. Patina sends it the mouse, the keyboard and its theme over stdin; Spare answers
+with what it drew, its menus and its links over stdout (the protocol is src/module.rs, the same file in
+Patina and every module). It quits when Patina tells it to or goes away. Patina installs it from its
+catalog, or runs a build of your own when its settings name it: `module = /path/to/Spare.app`.
+
 ### What Spare cannot know
 
 - **What other backup tools cover.** They are found by their app or program being installed. Spare does
@@ -151,7 +157,8 @@ cargo test --locked
 ```
 
 The tests ask `tmutil` and `git` on the machine they run on and make throwaway repositories in the temp
-dir, so they only run on macOS; none of them starts a backup or changes Time Machine. Successful CI runs
+dir, so they only run on macOS; none of them starts a backup or changes Time Machine. tests/module.rs
+starts `spare --patina-module` and checks its hello, its first frame and that it quits. Successful CI runs
 also store an ad-hoc signed Apple Silicon app under the workflow run's Artifacts. That build is not
 notarized.
 
@@ -169,9 +176,10 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" sh packaging/macos-
 ## Layout
 
 ```
-src/main.rs        the program: `spare::run` with an optional folder or search
-src/lib.rs         the library: `App`, `Link` and `run`, for the Patina suite
+src/main.rs        the program: `spare::run` with an optional folder or search, or a Patina module
+src/lib.rs         the library: `App`, `Link`, `run` and `serve_module`, for the Patina suite
 src/menu.rs        the menus as data, and the macOS menu bar built from them
+src/module.rs      the Patina module protocol, copied verbatim from Patina
 src/run.rs         runs a program with a time limit and reads what it prints
 src/tm.rs          Time Machine: tmutil and its preferences parsed, the headline, Back Up Now
 src/tools.rs       other backup tools, by their app or binary
