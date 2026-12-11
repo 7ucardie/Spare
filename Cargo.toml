@@ -1,6 +1,6 @@
 [package]
 name = "spare"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
 description = "If this disk died now, what would you lose: the state of Time Machine and, per folder, whether the work in it exists anywhere else"
