@@ -30,8 +30,14 @@ or on a git remote. Rust and egui, for macOS.
 
 ## Install
 
-There is no release yet: [build it yourself](#build-and-run), or make `Spare.app` with
-[the packaging script](#package-and-sign) and move it to Applications.
+Download `spare-<version>-darwin-arm64.tar.gz` (Apple silicon) or `-darwin-amd64.tar.gz` (Intel) from
+the [latest release](https://github.com/7ucardie/Spare/releases/latest), unpack it and move `Spare.app`
+to Applications. `SHA256SUMS` in the release lists the checksum of each file. The app is not signed with
+a Developer ID yet: the first time, macOS refuses to open it; allow it under System Settings › Privacy &
+Security › Open Anyway.
+
+Or [build it yourself](#build-and-run). A tag `vX.Y.Z` that matches the version in Cargo.toml makes a
+release: the Release workflow builds both archives and publishes them.
 
 ## What it shows
 
