@@ -268,6 +268,11 @@ pub fn serve<M: Module>(
     start: impl FnOnce(&egui::Context) -> M,
 ) -> std::io::Result<()> {
     let ctx = egui::Context::default();
+    // The fonts a window of eframe falls back on, so a module draws the same glyphs (the sort
+    // arrows among them) as the app on its own.
+    ctx.add_font_provider(std::sync::Arc::new(
+        egui_system_font_provider::SystemFontProvider::new(),
+    ));
     let (tx, rx) = channel::<FromModule>();
     // Writing on a thread of its own: a repaint asked for by background work is sent while
     // the main thread waits for the next frame.
