@@ -19,7 +19,8 @@ temp dir, so they only run on macOS. Keep parsing and judging in plain functions
 `parse_destinations`, `parse_status`, `parse_backups`, `parse_snapshots`, `needs_full_disk_access`,
 `parse_prefs`, `parse_isexcluded`, `headline`, `parse_remotes`, `strip_credentials`, `verdict`,
 `cloud::provider`, `tools::found`, `discover`, `parse_settings`, `build_rows`. tests/module.rs runs the
-binary as a module: hello, a first frame, Quit, and quitting when stdin closes.
+binary as a module: hello, a first frame, the Add Folder panel with a Patina that shows panels and
+without one with Patina 0.2.0's, Quit, and quitting when stdin closes.
 
 ## Rules
 
@@ -44,4 +45,9 @@ binary as a module: hello, a first frame, Quit, and quitting when stdin closes.
 - src/module.rs is the Patina suite's module protocol, copied verbatim from Patina: never edit it here
   alone; change it in Patina and copy it into every module. `spare --patina-module` serves `App` through
   it (`serve_module` in src/gui.rs); served, Spare takes its look from Patina and never sets visuals.
+  File panels go through `module::ask` and come back through `module::answer`: rfd in Spare's own
+  window, Patina's panel as a module.
+- The right-click menu of a row and the item menu in the menu bar (Folder) are built from the same
+  list, `folder_items`, and act through `folder_action`; the inspector's buttons are items of that list
+  too. A new action for a folder is a line there, never a button or menu entry of its own.
 - Comment only the why. Update README.md when a column, filter, action or script changes.

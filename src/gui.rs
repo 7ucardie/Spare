@@ -3,6 +3,7 @@
 
 use crate::folders::{self, Checked, Folder, Git, Level, Size, Verdict};
 use crate::menu::{self, Menu, MenuItem};
+use crate::module;
 use crate::scan::{self, Msg};
 use crate::tm::{self, Backups, TimeMachine};
 use eframe::egui;
@@ -24,6 +25,8 @@ const REFRESH_KEY: egui::KeyboardShortcut =
     egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::R);
 const ROW_HEIGHT: f32 = 22.0;
 const NOTICE_TIME: Duration = Duration::from_secs(8);
+/// The id of the Add Folder panel, which its answer comes back with.
+const ADD_FOLDER: &str = "file.add_folder";
 /// Between two looks at a running backup.
 const STATUS_EVERY: Duration = Duration::from_secs(3);
 /// How long after Back Up Now the status is watched for the backup to begin.
@@ -325,19 +328,7 @@ impl App {
             item("backup.access", "Open Full Disk Access Settings"),
         ];
         let chosen = self.chosen();
-        let has = chosen.is_some();
-        let links = self.links_for(chosen);
-        let folder = vec![
-            item("folder.reveal", "Reveal in Finder").enabled(has),
-            item("folder.copy_path", "Copy Path").enabled(has),
-            item("folder.terminal", "Open Terminal Here").enabled(has),
-            MenuItem::Separator,
-            item("folder.rustdu", "Inspect in RustDU").enabled(links.disk),
-            item("folder.hangar", "Inspect in Hangar").enabled(links.project),
-            MenuItem::Separator,
-            item("folder.measure", "Measure Size")
-                .enabled(chosen.is_some_and(|f| f.size != Size::Measuring)),
-        ];
+        let folder = folder_items(chosen, self.links_for(chosen));
         let menu = |title: &str, items| Menu {
             title: title.to_string(),
             items,
@@ -352,9 +343,9 @@ impl App {
 
     /// Does what the menu item with this id does. Unknown ids are ignored.
     pub fn menu_action(&mut self, ctx: &egui::Context, id: &str) {
-        let chosen = self.chosen().map(|f| f.path.clone());
-        let links = self.links_for(self.chosen());
-        let action = match (id, chosen) {
+        let chosen = self.chosen();
+        let folder = chosen.and_then(|f| folder_action(id, f, self.links_for(Some(f))));
+        let action = match (id, folder) {
             ("file.add_folder", _) => Some(Action::AddFolder),
             ("file.refresh", _) => Some(Action::Refresh),
             ("view.repos_only", _) => {
@@ -369,12 +360,7 @@ impl App {
             ("backup.now", _) => Some(Action::AskBackup),
             ("backup.settings", _) => Some(Action::OpenSettings(TIME_MACHINE_SETTINGS)),
             ("backup.access", _) => Some(Action::OpenSettings(FULL_DISK_ACCESS)),
-            ("folder.reveal", Some(path)) => Some(Action::Reveal(path)),
-            ("folder.copy_path", Some(path)) => Some(Action::Copy(path.display().to_string())),
-            ("folder.terminal", Some(path)) => Some(Action::Terminal(path)),
-            ("folder.rustdu", Some(path)) if links.disk => Some(Action::RustDu(path)),
-            ("folder.hangar", Some(path)) if links.project => Some(Action::Hangar(path)),
-            ("folder.measure", Some(path)) => Some(Action::Measure(path)),
+            (_, Some(action)) => Some(action),
             (other, _) => {
                 if let Some((filter, ..)) = FILTERS.iter().find(|(_, id, _)| *id == other) {
                     self.filter = *filter;
@@ -411,6 +397,9 @@ impl App {
     pub fn logic(&mut self, ctx: &egui::Context, active: bool) {
         self.active = active;
         self.poll();
+        if let Some(Some(folder)) = module::answer(ctx, ADD_FOLDER) {
+            self.add_root(folder);
+        }
         if active {
             self.keys(ctx);
             self.follow_backup(ctx);
@@ -698,13 +687,12 @@ impl App {
                 }
             }
             Action::AddFolder => {
-                // The system's own panel; it holds the window until it is answered.
-                if let Some(folder) = rfd::FileDialog::new()
-                    .set_title("Add a folder to judge")
-                    .pick_folder()
-                {
-                    self.add_root(folder);
-                }
+                // The system's own panel: on its own Spare's window waits for it, as a module
+                // Patina shows it and the folder comes in `logic`.
+                module::ask(
+                    ctx,
+                    module::Dialog::folder(ADD_FOLDER, "Add a folder to judge"),
+                );
             }
             Action::Refresh => self.refresh(),
             Action::AskBackup => {
@@ -987,6 +975,9 @@ impl App {
             (self.embedded, self.rustdu.is_some(), self.hangar.is_some());
         let now = now();
         let mut header_clicks: Vec<Col> = Vec::new();
+        // A selectable label takes a click as the start of a text selection, so a click or
+        // right-click on a name would not reach its row.
+        ui.style_mut().interaction.selectable_labels = false;
         let mut table = TableBuilder::new(ui)
             .id_salt("folders")
             .striped(true)
@@ -1054,7 +1045,13 @@ impl App {
                         disk: embedded || rustdu,
                         project: f.repo && (embedded || hangar),
                     };
-                    resp.context_menu(|ui| folder_menu(ui, f, links, actions));
+                    resp.context_menu(|ui| {
+                        if let Some(id) = show_items(ui, &folder_items(Some(f), links))
+                            && let Some(action) = folder_action(&id, f, links)
+                        {
+                            actions.push(action);
+                        }
+                    });
                 });
             });
         for col in header_clicks {
@@ -1390,21 +1387,23 @@ fn inspector_body(
         }
     }
     ui.add_space(6.0);
+    // The buttons are the Folder menu's items, but Measure Size: that one is next to the size.
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Reveal in Finder").clicked() {
-            actions.push(Action::Reveal(f.path.clone()));
-        }
-        if ui.button("Copy Path").clicked() {
-            actions.push(Action::Copy(f.path.display().to_string()));
-        }
-        if links.disk && ui.button("Inspect in RustDU").clicked() {
-            actions.push(Action::RustDu(f.path.clone()));
-        }
-        if links.project && ui.button("Inspect in Hangar").clicked() {
-            actions.push(Action::Hangar(f.path.clone()));
-        }
-        if ui.button("Open Terminal Here").clicked() {
-            actions.push(Action::Terminal(f.path.clone()));
+        for item in folder_items(Some(f), links) {
+            let MenuItem::Action {
+                id, label, enabled, ..
+            } = item
+            else {
+                continue;
+            };
+            if !INSPECTOR_ITEMS.contains(&id.as_str()) {
+                continue;
+            }
+            if ui.add_enabled(enabled, egui::Button::new(label)).clicked()
+                && let Some(action) = folder_action(&id, f, links)
+            {
+                actions.push(action);
+            }
         }
     });
     ui.separator();
@@ -1557,48 +1556,81 @@ fn git_facts(ui: &mut egui::Ui, g: &crate::git::Facts) {
     }
 }
 
-fn folder_menu(ui: &mut egui::Ui, f: &Folder, links: Links, actions: &mut Vec<Action>) {
-    if links.disk
-        && ui
-            .button("Inspect in RustDU")
-            .on_hover_text("Disk usage of the folder")
-            .clicked()
-    {
-        actions.push(Action::RustDu(f.path.clone()));
-        ui.close();
+/// The Folder menu's items the inspector shows as buttons.
+const INSPECTOR_ITEMS: [&str; 5] = [
+    "folder.reveal",
+    "folder.copy_path",
+    "folder.terminal",
+    "folder.rustdu",
+    "folder.hangar",
+];
+
+/// What can be done to one folder. The Folder menu in the menu bar, a row's right-click menu
+/// and the inspector's buttons are all this list, so they cannot drift apart.
+fn folder_items(f: Option<&Folder>, links: Links) -> Vec<MenuItem> {
+    let item = MenuItem::action;
+    let has = f.is_some();
+    vec![
+        item("folder.reveal", "Reveal in Finder").enabled(has),
+        item("folder.copy_path", "Copy Path").enabled(has),
+        item("folder.terminal", "Open Terminal Here").enabled(has),
+        MenuItem::Separator,
+        item("folder.rustdu", "Inspect in RustDU").enabled(has && links.disk),
+        item("folder.hangar", "Inspect in Hangar").enabled(has && links.project),
+        MenuItem::Separator,
+        item("folder.measure", "Measure Size")
+            .enabled(f.is_some_and(|f| f.size != Size::Measuring)),
+    ]
+}
+
+/// What the item of `folder_items` with this id does to that folder; None when the item is
+/// not enabled for it.
+fn folder_action(id: &str, f: &Folder, links: Links) -> Option<Action> {
+    let enabled = folder_items(Some(f), links)
+        .iter()
+        .any(|item| matches!(item, MenuItem::Action { id: have, enabled: true, .. } if have == id));
+    if !enabled {
+        return None;
     }
-    if links.project
-        && ui
-            .button("Inspect in Hangar")
-            .on_hover_text("The project in this repository")
-            .clicked()
-    {
-        actions.push(Action::Hangar(f.path.clone()));
-        ui.close();
+    let path = f.path.clone();
+    Some(match id {
+        "folder.reveal" => Action::Reveal(path),
+        "folder.copy_path" => Action::Copy(path.display().to_string()),
+        "folder.terminal" => Action::Terminal(path),
+        "folder.rustdu" => Action::RustDu(path),
+        "folder.hangar" => Action::Hangar(path),
+        "folder.measure" => Action::Measure(path),
+        _ => return None,
+    })
+}
+
+/// Menu items drawn by egui, as a right-click menu: disabled ones show disabled, as in the
+/// menu bar. Returns the id of the item clicked.
+fn show_items(ui: &mut egui::Ui, items: &[MenuItem]) -> Option<String> {
+    let mut clicked = None;
+    for item in items {
+        match item {
+            MenuItem::Action {
+                id, label, enabled, ..
+            } => {
+                if ui.add_enabled(*enabled, egui::Button::new(label)).clicked() {
+                    clicked = Some(id.clone());
+                    ui.close();
+                }
+            }
+            MenuItem::Submenu(menu) => {
+                ui.menu_button(&menu.title, |ui| {
+                    if let Some(id) = show_items(ui, &menu.items) {
+                        clicked = Some(id);
+                    }
+                });
+            }
+            MenuItem::Separator => {
+                ui.separator();
+            }
+        }
     }
-    if links.disk || links.project {
-        ui.separator();
-    }
-    if ui.button("Reveal in Finder").clicked() {
-        actions.push(Action::Reveal(f.path.clone()));
-        ui.close();
-    }
-    if ui.button("Copy Path").clicked() {
-        actions.push(Action::Copy(f.path.display().to_string()));
-        ui.close();
-    }
-    if ui.button("Open Terminal Here").clicked() {
-        actions.push(Action::Terminal(f.path.clone()));
-        ui.close();
-    }
-    ui.separator();
-    if ui
-        .add_enabled(f.size != Size::Measuring, egui::Button::new("Measure Size"))
-        .clicked()
-    {
-        actions.push(Action::Measure(f.path.clone()));
-        ui.close();
-    }
+    clicked
 }
 
 fn header_button(ui: &mut egui::Ui, col: Col, sort: Sort) -> egui::Response {
@@ -2031,6 +2063,46 @@ mod tests {
         app.menu_action(&ctx, "backup.now");
         // The dialog is up; nothing was started.
         assert!(enabled(&app) && app.confirm_backup && app.backup_rx.is_none());
+    }
+
+    #[test]
+    fn a_rows_right_click_menu_is_the_folder_menu() {
+        let temp = Temp::new("rightclick");
+        let mut app = app(&temp.0);
+        app.embedded = true;
+        let (folders, _) = sample();
+        app.folders = folders;
+        let ids = |items: &[MenuItem]| -> Vec<(String, bool)> {
+            items
+                .iter()
+                .map(|i| match i {
+                    MenuItem::Action { id, enabled, .. } => (id.clone(), *enabled),
+                    _ => ("-".to_string(), false),
+                })
+                .collect()
+        };
+        for at in [0, 1] {
+            app.selected = Some(app.folders[at].path.clone());
+            let menus = app.menus();
+            let bar = &menus.iter().find(|m| m.title == "Folder").unwrap().items;
+            let f = app.chosen().unwrap();
+            // What the table hands to the right-click menu of that row.
+            let links = Links {
+                disk: app.embedded || app.rustdu.is_some(),
+                project: f.repo && (app.embedded || app.hangar.is_some()),
+            };
+            let row = folder_items(Some(f), links);
+            assert_eq!(ids(bar), ids(&row));
+            assert!(
+                INSPECTOR_ITEMS
+                    .iter()
+                    .all(|i| ids(&row).iter().any(|(id, _)| id == i))
+            );
+            // Hangar only knows repositories: a plain folder has the item, disabled.
+            let hangar = ids(&row).into_iter().find(|(id, _)| id == "folder.hangar");
+            assert_eq!(hangar, Some(("folder.hangar".to_string(), f.repo)));
+            assert_eq!(folder_action("folder.hangar", f, links).is_some(), f.repo);
+        }
     }
 
     #[test]

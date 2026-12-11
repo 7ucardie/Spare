@@ -1,5 +1,6 @@
 //! `spare --patina-module` as Patina starts it: it says hello, draws a first frame when asked,
-//! and quits when told to or when Patina goes away.
+//! asks for its file panel, and quits when told to or when Patina goes away. Both Patinas are
+//! played: one of revision 1, which shows panels, and one of revision 0 (Patina 0.2.0).
 
 use spare::module::{self, FromModule, ToModule};
 use std::process::{Child, Command, Stdio};
@@ -17,6 +18,32 @@ fn start() -> Child {
 
 fn send(child: &mut Child, message: &ToModule) {
     module::write_frame(child.stdin.as_mut().unwrap(), &module::encode(message)).unwrap();
+}
+
+/// The hello of a Patina of this revision, or of Patina 0.2.0, which names none.
+fn hello(child: &mut Child, revision: bool) {
+    let hello = ToModule::Hello {
+        protocol: module::PROTOCOL,
+        patina: "0.0.0-test".to_string(),
+    };
+    let bytes = if revision {
+        module::encode_hello(&hello)
+    } else {
+        module::encode(&hello)
+    };
+    module::write_frame(child.stdin.as_mut().unwrap(), &bytes).unwrap();
+}
+
+/// The next output, or the next panel asked for.
+fn output(child: &mut Child) -> Result<Box<module::Output>, module::Dialog> {
+    loop {
+        match next(child) {
+            (_, FromModule::Output(output)) => return Ok(output),
+            (_, FromModule::Dialog(dialog)) => return Err(dialog),
+            (_, FromModule::Repaint { .. }) => {}
+            (_, FromModule::Hello { .. }) => panic!("a second hello"),
+        }
+    }
 }
 
 fn next(child: &mut Child) -> (Vec<u8>, FromModule) {
@@ -59,15 +86,13 @@ fn frame(time: f64) -> ToModule {
 #[test]
 fn answers_hello_and_draws_a_first_frame() {
     let mut child = start();
-    send(
-        &mut child,
-        &ToModule::Hello {
-            protocol: module::PROTOCOL,
-            patina: "0.0.0-test".to_string(),
-        },
-    );
+    hello(&mut child, true);
     let (bytes, hello) = next(&mut child);
     assert_eq!(module::hello_protocol(&bytes), Some(module::PROTOCOL));
+    assert_eq!(
+        module::hello_revision::<FromModule>(&bytes),
+        module::REVISION
+    );
     let FromModule::Hello { name, .. } = hello else {
         panic!("the first message is a hello")
     };
@@ -81,6 +106,7 @@ fn answers_hello_and_draws_a_first_frame() {
             // Background work asking for frames may come first.
             (_, FromModule::Repaint { .. }) => {}
             (_, FromModule::Hello { .. }) => panic!("a second hello"),
+            (_, FromModule::Dialog(_)) => panic!("a panel nobody asked for"),
         }
     };
     eprintln!(
@@ -111,15 +137,64 @@ fn answers_hello_and_draws_a_first_frame() {
 }
 
 #[test]
-fn quits_when_patina_goes_away() {
+fn add_folder_asks_patina_for_its_panel() {
     let mut child = start();
+    hello(&mut child, true);
+    let _ = next(&mut child);
+    send(&mut child, &frame(0.0));
+    assert!(output(&mut child).is_ok());
     send(
         &mut child,
-        &ToModule::Hello {
-            protocol: module::PROTOCOL,
-            patina: "0.0.0-test".to_string(),
+        &ToModule::MenuAction("file.add_folder".to_string()),
+    );
+    send(&mut child, &frame(0.1));
+    let dialog = loop {
+        if let Err(dialog) = output(&mut child) {
+            break dialog;
+        }
+        send(&mut child, &frame(0.2));
+    };
+    assert_eq!(dialog.kind, module::DialogKind::Folder);
+    // Cancelled, as Patina answers when the user closes the panel: no folder is added, so
+    // the settings file is left alone.
+    send(
+        &mut child,
+        &ToModule::DialogResult {
+            id: dialog.id,
+            path: None,
         },
     );
+    send(&mut child, &frame(0.3));
+    let drawn = output(&mut child).expect("a frame, not a second panel");
+    assert!(drawn.drawn);
+    send(&mut child, &ToModule::Quit);
+    assert!(ends_within(&mut child, Duration::from_secs(5)));
+}
+
+#[test]
+fn a_patina_without_panels_is_never_asked_for_one() {
+    let mut child = start();
+    // Patina 0.2.0 would stop a module that sent it a message it does not know.
+    hello(&mut child, false);
+    let _ = next(&mut child);
+    send(&mut child, &frame(0.0));
+    assert!(output(&mut child).is_ok());
+    send(
+        &mut child,
+        &ToModule::MenuAction("file.add_folder".to_string()),
+    );
+    for i in 1..4 {
+        send(&mut child, &frame(f64::from(i) * 0.1));
+        assert!(output(&mut child).is_ok(), "a panel asked of Patina 0.2.0");
+    }
+    send(&mut child, &ToModule::Quit);
+    assert!(ends_within(&mut child, Duration::from_secs(5)));
+}
+
+#[test]
+fn quits_when_patina_goes_away() {
+    let mut child = start();
+    hello(&mut child, true);
     let _ = next(&mut child);
     drop(child.stdin.take());
     assert!(ends_within(&mut child, Duration::from_secs(5)));

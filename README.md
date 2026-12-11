@@ -100,9 +100,12 @@ repository each remote's URL with any credentials in it removed, the branches th
 with how many each, the number of uncommitted files and of stashes. The size, with Measure. The last
 change.
 
-**Actions**, in the inspector, on right-click and in the Folder menu: Reveal in Finder, Copy Path, Open
-Terminal Here and Measure Size. With [RustDU](https://github.com/7ucardie/RustDU) installed, Inspect in
-RustDU opens the folder there; with Hangar installed, Inspect in Hangar opens a git repository there.
+**Actions** for a folder: Reveal in Finder, Copy Path, Open Terminal Here; Inspect in RustDU and Inspect
+in Hangar; Measure Size. The Folder menu offers them for the selected folder, and right-clicking a row
+selects it and opens the same menu: the same items in the same order and groups, one that does not apply
+shown disabled. The inspector shows all but Measure Size as buttons, and Measure next to the size. With
+[RustDU](https://github.com/7ucardie/RustDU) installed, Inspect in RustDU opens the folder there; with
+Hangar installed, Inspect in Hangar opens a git repository there.
 
 **Back Up Now…** is the one thing Spare does that is not reading: behind a confirmation it asks Time
 Machine to start a backup (`tmutil startbackup --auto`), and only when a destination is configured. Spare
@@ -112,9 +115,9 @@ changes no setting and no exclusion, deletes no snapshot and no backup, and neve
 Only, Find…), Backup (Back Up Now…, Open Time Machine Settings, Open Full Disk Access Settings) and Folder
 (the actions above, for the selected folder).
 
-Click selects, ↑ and ↓ move the selection, Esc clears the search and then the selection. `spare ~/code/app`
-starts with that folder selected, listing it until you quit if it was not in the list; `spare thesis`
-starts with that search.
+Click selects, right-click selects and opens the Folder menu for that row, ↑ and ↓ move the selection,
+Esc clears the search and then the selection. `spare ~/code/app` starts with that folder selected,
+listing it until you quit if it was not in the list; `spare thesis` starts with that search.
 
 **In the Patina suite**: Spare is also a library, and a section of
 [Patina](https://github.com/7ucardie/Patina). There, Inspect in RustDU and Inspect in Hangar open in
@@ -123,8 +126,10 @@ those sections, and the other sections can ask Spare about a folder.
 **As a Patina module**: `spare --patina-module` runs Spare without a window of its own, for Patina to
 show inside its window. Patina sends it the mouse, the keyboard and its theme over stdin; Spare answers
 with what it drew, its menus and its links over stdout (the protocol is src/module.rs, the same file in
-Patina and every module). It quits when Patina tells it to or goes away. Patina installs it from its
-catalog, or runs a build of your own when its settings name it: `module = /path/to/Spare.app`.
+Patina and every module). The folder panel of Add Folder… is shown by Patina on its window; Patina
+0.2.0 cannot show it, and there Spare says "Update Patina to choose files here" instead. It quits when
+Patina tells it to or goes away. Patina installs it from its catalog, or runs a build of your own when
+its settings name it: `module = /path/to/Spare.app`.
 
 ### What Spare cannot know
 
