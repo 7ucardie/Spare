@@ -1,0 +1,43 @@
+# Spare
+
+If this disk died now, what would be lost: the state of Time Machine and, per folder, whether the work in
+it exists anywhere else. Rust (edition 2024), egui/eframe, the same stack and packaging as
+[RustDU](https://github.com/7ucardie/RustDU). macOS only.
+
+## Checks
+
+Run all three before saying a change works, and quote their result:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+```
+
+The tests run `tmutil` (reading only) and `git` on this machine, and make throwaway repositories in the
+temp dir, so they only run on macOS. Keep parsing and judging in plain functions with a fixture test:
+`parse_destinations`, `parse_status`, `parse_backups`, `parse_snapshots`, `needs_full_disk_access`,
+`parse_prefs`, `parse_isexcluded`, `headline`, `parse_remotes`, `strip_credentials`, `verdict`,
+`cloud::provider`, `tools::found`, `discover`, `parse_settings`, `build_rows`.
+
+## Rules
+
+- Spare only reads. The one call that acts is `tm::start_backup` (`tmutil startbackup --auto`), behind
+  the Back Up Now dialog and only offered when a destination is configured. It changes no setting, no
+  exclusion and no file, and never deletes a snapshot or a backup. The one file Spare writes is its own
+  settings file.
+- Never run `tmutil startbackup`, `addexclusion`, `removeexclusion`, `delete` or anything else that
+  changes Time Machine in a test or a check. No sudo, no password prompt.
+- The window never waits on a subprocess or the disk: `tmutil`, `defaults`, `git`, finding the folders
+  and measuring one run on worker threads (src/scan.rs) and answer over a channel.
+- git is run with `-C`, read-only commands, a time limit, `GIT_OPTIONAL_LOCKS=0` and
+  `core.fsmonitor=false`; never a fetch or anything else that uses the network or writes to a repository.
+- Never overclaim. A cloud folder and a git remote are copies, not backups with a history: the words say
+  "copy in", not "backed up". A detection that cannot be verified is not shown.
+- A remote's URL is only shown through `strip_credentials`. Other backup tools are found by their app or
+  binary being there; their data is never read.
+- Spare is a library with a thin binary. `App::embedded`, `logic`, `ui`, `show_folder`, `show_search`,
+  `take_links`, `menus` and `menu_action` are what the Patina suite builds against: change them together
+  with [Patina](https://github.com/7ucardie/Patina). Embedded, a link goes to the host as a `Link`;
+  standalone it launches the other app.
+- Comment only the why. Update README.md when a column, filter, action or script changes.
