@@ -1749,6 +1749,51 @@ fn ago(secs: i64, now: i64) -> String {
     }
 }
 
+/// Spare as a module of the Patina window: this process draws, Patina shows what it drew.
+/// Returns when Patina says Quit or goes away.
+pub fn serve_module() -> std::io::Result<()> {
+    crate::module::serve("Spare", VERSION, App::embedded)
+}
+
+impl crate::module::Module for App {
+    fn logic(&mut self, ctx: &egui::Context, active: bool) {
+        App::logic(self, ctx, active);
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui) {
+        App::ui(self, ui);
+    }
+
+    fn menus(&self) -> Vec<Menu> {
+        App::menus(self)
+    }
+
+    fn menu_action(&mut self, ctx: &egui::Context, id: &str) {
+        App::menu_action(self, ctx, id);
+    }
+
+    fn take_links(&mut self) -> Vec<crate::module::Link> {
+        use crate::module::Link as Wire;
+        App::take_links(self)
+            .into_iter()
+            .map(|link| match link {
+                Link::DiskUsage(folder) => Wire::DiskUsage(folder),
+                Link::Project(folder) => Wire::Project(folder),
+            })
+            .collect()
+    }
+
+    fn open(&mut self, request: crate::module::Request) {
+        use crate::module::Request;
+        match request {
+            Request::Folder(folder) => self.show_folder(folder),
+            Request::Search(text) => self.show_search(&text),
+            // Spare knows folders, not processes.
+            Request::Pid(_) => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

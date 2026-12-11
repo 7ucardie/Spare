@@ -9,6 +9,12 @@ repository = "https://github.com/7ucardie/Spare"
 
 [dependencies]
 eframe = "0.38.0"
+# egui's own types (input, meshes, textures, visuals) are what goes over the pipes when Spare
+# runs as a Patina module (src/module.rs).
+egui = { version = "0.38.0", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+# The module protocol's wire format: compact, no schema, maintained, and nothing beyond serde.
+postcard = { version = "1.2.0", default-features = false, features = ["use-std"] }
 egui_extras = { version = "0.38.0", default-features = false }
 libc = "0.2.191"
 # The macOS menu bar. The version tray-icon 0.28 uses in RustDU and Hangar, so Patina has one.
