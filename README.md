@@ -145,6 +145,8 @@ its settings name it: `module = /path/to/Spare.app`.
 - **What a git remote has now.** Spare never fetches. Files git ignores are on no remote.
 - **Other volumes.** Only the disk of the home folder is judged.
 
+**Flows:** [docs/FLOWS.md](docs/FLOWS.md) walks through the common questions step by step, alone and together with the other apps in Patina.
+
 ## Build and run
 
 ```sh
