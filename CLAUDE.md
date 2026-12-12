@@ -18,7 +18,8 @@ The tests run `tmutil` (reading only) and `git` on this machine, and make throwa
 temp dir, so they only run on macOS. Keep parsing and judging in plain functions with a fixture test:
 `parse_destinations`, `parse_status`, `parse_backups`, `parse_snapshots`, `needs_full_disk_access`,
 `parse_prefs`, `parse_isexcluded`, `headline`, `parse_remotes`, `strip_credentials`, `verdict`,
-`cloud::provider`, `tools::found`, `discover`, `parse_settings`, `build_rows`. tests/module.rs runs the
+`cloud::provider`, `tools::found`, `discover`, `parse_settings`, `build_rows`, and for `spare-cli`
+`cli::parse`, `rows`, `text`, `json`. tests/module.rs runs the
 binary as a module: hello, a first frame, the Add Folder panel with a Patina that shows panels and
 without one with Patina 0.2.0's, Quit, and quitting when stdin closes.
 
@@ -28,6 +29,8 @@ without one with Patina 0.2.0's, Quit, and quitting when stdin closes.
   the Back Up Now dialog and only offered when a destination is configured. It changes no setting, no
   exclusion and no file, and never deletes a snapshot or a backup. The one file Spare writes is its own
   settings file.
+- `spare-cli` (src/cli.rs) is the check on the command line, and `cli::output` the same for Patina's AI
+  mode. It gathers through `scan::spawn` like the window and never calls `tm::start_backup`.
 - Never run `tmutil startbackup`, `addexclusion`, `removeexclusion`, `delete` or anything else that
   changes Time Machine in a test or a check. No sudo, no password prompt.
 - The window never waits on a subprocess or the disk: `tmutil`, `defaults`, `git`, finding the folders

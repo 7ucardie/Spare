@@ -5,6 +5,8 @@
 #[cfg(not(target_os = "macos"))]
 compile_error!("Spare asks Time Machine (tmutil), so it only builds on macOS.");
 
+/// `spare-cli`: the verdicts on the command line.
+pub mod cli;
 mod cloud;
 mod folders;
 mod git;
