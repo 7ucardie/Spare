@@ -220,3 +220,13 @@ src/gui.rs         window: toolbar, backups panel, folder table, inspector, dial
 assets/            icon
 packaging/         macOS .app script
 ```
+
+## From crates.io
+
+Published as `patina-spare` when a release is made:
+
+```sh
+cargo install patina-spare
+```
+
+It installs `spare` and `spare-cli`; the library is still called `spare` in Rust code.
