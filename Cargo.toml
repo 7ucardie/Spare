@@ -1,5 +1,5 @@
 [package]
-name = "spare"
+name = "patina-spare"
 version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
@@ -8,6 +8,14 @@ license = "MIT"
 keywords = ["macos", "time-machine", "backup", "git", "egui"]
 categories = ["os::macos-apis", "gui", "filesystem"]
 repository = "https://github.com/7ucardie/Spare"
+
+# The crate is patina-spare on crates.io; the library and the program keep their names.
+[lib]
+name = "spare"
+
+[[bin]]
+name = "spare"
+path = "src/main.rs"
 
 [dependencies]
 eframe = "0.38.0"
