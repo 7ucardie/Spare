@@ -147,6 +147,27 @@ its settings name it: `module = /path/to/Spare.app`.
 
 **Flows:** [docs/FLOWS.md](docs/FLOWS.md) walks through the common questions step by step, alone and together with the other apps in Patina.
 
+## Command line
+
+`spare-cli` is the same check without the window: for a terminal, a script, or Patina's AI mode. It prints
+the state of Time Machine and a verdict per folder, as a table or JSON with `--json`, and only reads.
+
+```sh
+spare-cli                         # Time Machine, and every work folder and repository
+spare-cli --at-risk               # only what is not safe
+spare-cli --json | jq '.folders[] | select(.verdict == "At risk") | .path'
+spare-cli code/                   # folders whose path contains "code/"
+```
+
+| Option | Does |
+| --- | --- |
+| `--at-risk` | Only folders that are not Safe |
+| `-n`, `--top N` | How many rows (default all) |
+| `--json` | JSON instead of a table; times in Unix seconds |
+
+It finds the same folders as the window (your settings' extra folders included), asks `tmutil` and `git`
+the same read-only questions, and never starts a backup. Remote URLs come without credentials.
+
 ## Build and run
 
 ```sh
@@ -185,6 +206,7 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" sh packaging/macos-
 ```
 src/main.rs        the program: `spare::run` with an optional folder or search, or a Patina module
 src/lib.rs         the library: `App`, `Link`, `run` and `serve_module`, for the Patina suite
+src/cli.rs         `spare-cli` (src/bin/spare-cli.rs): options, the table and JSON
 src/menu.rs        the menus as data, and the macOS menu bar built from them
 src/module.rs      the Patina module protocol, copied verbatim from Patina
 src/run.rs         runs a program with a time limit and reads what it prints
