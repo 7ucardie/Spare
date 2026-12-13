@@ -39,6 +39,8 @@ Security › Open Anyway.
 Or [build it yourself](#build-and-run). A tag `vX.Y.Z` that matches the version in Cargo.toml makes a
 release: the Release workflow builds both archives and publishes them.
 
+A release can also be started from GitHub's Actions tab, on a phone too: Release › Run workflow, with the tag (it must match the version in Cargo.toml). The same run publishes `patina-spare` to crates.io when the repository has the `CARGO_REGISTRY_TOKEN` secret.
+
 ## What it shows
 
 **Backups** (top): Time Machine in one line, as `tmutil` describes it.
