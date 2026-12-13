@@ -44,7 +44,7 @@ jobs:
             exit 1
           fi
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          [ "${GITHUB_REF_NAME#v}" = "$version" ] || {
+          [ "${TAG#v}" = "$version" ] || {
             echo "::error::Tag $TAG does not match version $version in Cargo.toml."
             exit 1
           }
@@ -91,9 +91,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir out
-          sh packaging/macos-app.sh target/${{ matrix.target }}/release/spare "${GITHUB_REF_NAME#v}" out
+          sh packaging/macos-app.sh target/${{ matrix.target }}/release/spare "${TAG#v}" out
           codesign --verify --strict --verbose=2 "out/Spare.app"
-          tar -czf "spare-${GITHUB_REF_NAME#v}-darwin-${{ matrix.arch }}.tar.gz" -C out "Spare.app"
+          tar -czf "spare-${TAG#v}-darwin-${{ matrix.arch }}.tar.gz" -C out "Spare.app"
       - name: Upload
         run: |
           set -euo pipefail
