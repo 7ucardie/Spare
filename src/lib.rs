@@ -16,6 +16,8 @@ pub mod menu;
 pub mod module;
 mod run;
 mod scan;
+/// The rest of the Patina suite, as the window on its own shows it; the same file in every app.
+pub mod suite;
 mod tm;
 mod tools;
 
