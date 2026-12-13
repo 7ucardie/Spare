@@ -53,4 +53,6 @@ without one with Patina 0.2.0's, Quit, and quitting when stdin closes.
 - The right-click menu of a row and the item menu in the menu bar (Folder) are built from the same
   list, `folder_items`, and act through `folder_action`; the inspector's buttons are items of that list
   too. A new action for a folder is a line there, never a button or menu entry of its own.
+- src/suite.rs is the Patina suite as an app on its own shows it, the same file in every app: change
+  it in all of them at once. Its window and entry are only in the standalone window, never embedded.
 - Comment only the why. Update README.md when a column, filter, action or script changes.
