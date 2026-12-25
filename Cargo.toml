@@ -1,6 +1,6 @@
 [package]
 name = "patina-spare"
-version = "0.5.3"
+version = "0.5.4"
 edition = "2024"
 rust-version = "1.95"
 description = "If this disk died now, what would you lose: the state of Time Machine and, per folder, whether the work in it exists anywhere else"
