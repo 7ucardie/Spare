@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ${{ github.run_attempt == 2 && 'macos-15-intel' || 'macos-latest' }}
+    runs-on: ${{ github.run_attempt == 2 && 'macos-15-intel' || fromJSON(vars.MAC_RUNNER || '"macos-latest"') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
