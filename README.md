@@ -30,6 +30,8 @@ or on a git remote. Rust and egui, for macOS.
 
 ## Install
 
+On a Mac, the app needs macOS 26 or newer.
+
 Download `spare-<version>-darwin-arm64.tar.gz` (Apple silicon) or `-darwin-amd64.tar.gz` (Intel) from
 the [latest release](https://github.com/7ucardie/Spare/releases/latest), unpack it and move `Spare.app`
 to Applications. `SHA256SUMS` in the release lists the checksum of each file. The app is signed with a Developer ID and notarized by Apple, so macOS opens it
