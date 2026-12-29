@@ -143,16 +143,68 @@ pub fn available() -> bool {
     program().is_some()
 }
 
+/// The git dir holding the repo's shared config; `None` when the folder has no `.git`.
+fn gitdir(dir: &Path) -> Option<PathBuf> {
+    let dotgit = dir.join(".git");
+    if dotgit.is_dir() {
+        return Some(dotgit);
+    }
+    if !dotgit.is_file() {
+        return None;
+    }
+    // Worktrees and submodules: `.git` is a file pointing at the real git dir. Git reads it as bytes:
+    // the prefix is exactly `gitdir: `, trailing newlines go, and the rest is the path as written.
+    // Anything else is unknown (None), so the repo is treated as unsafe rather than checked elsewhere.
+    let s = std::fs::read(&dotgit).ok()?;
+    let target = s.strip_prefix(b"gitdir: ")?;
+    let end = target
+        .iter()
+        .rposition(|&b| b != b'\n' && b != b'\r')
+        .map_or(0, |i| i + 1);
+    let target = std::str::from_utf8(&target[..end])
+        .ok()
+        .filter(|t| !t.is_empty())?;
+    let g = dir.join(target);
+    Some(match std::fs::read_to_string(g.join("commondir")) {
+        Ok(c) => g.join(c.trim()),
+        Err(_) => g,
+    })
+}
+
+/// Whether git may run on this repo: its shared config must be readable as UTF-8 (git accepts other
+/// bytes in comments, so a lossy read could hide a filter) and must not run programs (see `config_runs_filters`).
+fn repo_config_is_safe(dir: &Path) -> bool {
+    gitdir(dir)
+        .and_then(|g| std::fs::read(g.join("config")).ok())
+        .and_then(|b| String::from_utf8(b).ok())
+        .is_some_and(|c| !config_runs_filters(&c))
+}
+
+/// A repo config that defines a filter, includes another file that could, or turns on worktree
+/// config (a `config.worktree` that git then reads). Such a config doesn't come with a clone, only
+/// with a copied folder, and `git status` would run its filter's command.
+/// Git accepts several section headers on one line, so every `[` is checked, not only line starts.
+fn config_runs_filters(config: &str) -> bool {
+    let lower = config.to_ascii_lowercase();
+    lower.split('[').skip(1).any(|s| {
+        let s = s.trim_start();
+        s.starts_with("filter") || s.starts_with("include")
+    }) || lower.contains("worktreeconfig")
+}
+
 fn git(repo: &Path, env: &[(&str, &str)], args: &[&str]) -> Option<String> {
     let mut cmd = Command::new(program()?);
     cmd.arg("-C")
         .arg(repo)
-        // A repository's own config may name a program for git to run on every status.
+        // A repository's own config may name a program for git to run on every status or log.
         .args(["-c", "core.fsmonitor=false"])
+        .args(["-c", "log.showSignature=false"])
         .args(args)
         // Reading must not write: without this, status refreshes the index on disk.
         .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_TERMINAL_PROMPT", "0");
+        .env("GIT_TERMINAL_PROMPT", "0")
+        // Nor is a missing object of a partial clone fetched: that runs a program the config names too.
+        .env("GIT_ALLOW_PROTOCOL", "none");
     for (key, value) in env {
         cmd.env(key, value);
     }
@@ -194,7 +246,11 @@ pub fn read_with(repo: &Path, env: &[(&str, &str)]) -> Facts {
     Facts {
         remotes: remotes.unwrap_or_default(),
         unpushed,
-        changed: git(&["status", "--porcelain"]).map(|t| count_lines(&t)),
+        // status runs the filters a repository's config defines, and a submodule has a config of its own.
+        changed: repo_config_is_safe(repo)
+            .then(|| git(&["status", "--porcelain", "--ignore-submodules=dirty"]))
+            .flatten()
+            .map(|t| count_lines(&t)),
         stashes: git(&["stash", "list"]).map_or(0, |t| count_lines(&t)),
         branches,
     }
@@ -426,6 +482,53 @@ pub(crate) mod tests {
             std::fs::metadata(&index).unwrap().modified().unwrap(),
             before
         );
+    }
+
+    /// What a repository's own config can make git run must not run because someone looks at it.
+    #[cfg(unix)]
+    #[test]
+    fn looking_at_a_repository_runs_nothing_it_names() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+        let temp = Temp::new("git-runs");
+        let dir = &temp.0;
+        fs::create_dir_all(dir.join("repo")).unwrap();
+        let git = |args: &[&str]| run_git(&dir.join("repo"), args);
+        let (repo, ran, script) = (dir.join("repo"), dir.join("ran"), dir.join("run.sh"));
+        fs::write(
+            &script,
+            format!("#!/bin/sh\necho x >> '{}'\nexit 1\n", ran.display()),
+        )
+        .unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        let run = script.to_str().unwrap();
+        git(&["init", "-q"]);
+        fs::write(repo.join(".gitattributes"), "*.txt filter=x\n").unwrap();
+        fs::write(repo.join("a.txt"), "one").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "one"]);
+        // The same size and another time: git has to read the file, through its filter.
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        fs::write(repo.join("a.txt"), "two").unwrap();
+        git(&["config", "filter.x.clean", run]);
+        assert_eq!(read_with(&repo, &CLEAN).changed, None);
+        assert!(!ran.exists(), "status ran the filter");
+
+        // A commit that is missing, and a remote that promises to have it.
+        let head = fs::read_to_string(repo.join(".git/refs/heads/main")).unwrap();
+        let head = head.trim();
+        fs::remove_file(repo.join(".git/objects").join(&head[..2]).join(&head[2..])).unwrap();
+        for (key, value) in [
+            ("core.repositoryformatversion", "1"),
+            ("extensions.partialClone", "origin"),
+            ("remote.origin.url", "ssh://example.invalid/x"),
+            ("remote.origin.promisor", "true"),
+            ("core.sshCommand", run),
+        ] {
+            git(&["config", key, value]);
+        }
+        read_with(&repo, &CLEAN);
+        assert!(!ran.exists(), "git fetched the missing commit");
     }
 
     #[test]
