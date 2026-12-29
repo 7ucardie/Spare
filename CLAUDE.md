@@ -25,6 +25,10 @@ without one with Patina 0.2.0's, Quit, and quitting when stdin closes.
 
 ## Rules
 
+- Code by [ponytail](https://github.com/DietrichGebert/ponytail): the smallest change that fully solves the task.
+  In this order: leave it out, reuse what is here, std or macOS itself, a crate already in Cargo.toml, and only
+  then new code. No new dependency for a few lines, no option or abstraction nobody asked for; deleting beats
+  adding. Never cut checks on input from outside, errors that would lose data, security, accessibility or tests.
 - Spare only reads. The one call that acts is `tm::start_backup` (`tmutil startbackup --auto`), behind
   the Back Up Now dialog and only offered when a destination is configured. It changes no setting, no
   exclusion and no file, and never deletes a snapshot or a backup. The one file Spare writes is its own
