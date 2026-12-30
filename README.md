@@ -168,7 +168,7 @@ spare-cli code/                   # folders whose path contains "code/"
 | --- | --- |
 | `--at-risk` | Only folders that are not Safe |
 | `-n`, `--top N` | How many rows (default all) |
-| `--json` | JSON instead of a table; times in Unix seconds |
+| `--json` | JSON instead of a table; times in Unix seconds. `caveat` says what a Safe leaves unsaid, such as files git ignores |
 
 It finds the same folders as the window (your settings' extra folders included), asks `tmutil` and `git`
 the same read-only questions, and never starts a backup. Remote URLs come without credentials.

@@ -1365,16 +1365,9 @@ fn sentence(v: &Verdict) -> String {
         Level::Partly => "Some of this folder would be lost with this disk.",
         Level::AtRisk => "This folder would be lost with this disk.",
     };
-    let caveat = if v.level != Level::Safe {
-        ""
-    } else if v.why.starts_with("Copy in ") {
-        " A synced folder is a copy, not a backup with a history: what is deleted or damaged here is soon deleted or damaged there, and Spare cannot see whether everything has been uploaded."
-    } else if v.why.starts_with("Copy on its git remote") {
-        " That goes for what git tracks, as of the last push or fetch: files git ignores are only here."
-    } else {
-        " Changes made since that backup are not in it."
-    };
-    format!("{lead} {}.{caveat}", v.why)
+    let caveat = v.caveat();
+    let gap = if caveat.is_empty() { "" } else { " " };
+    format!("{lead} {}.{gap}{caveat}", v.why)
 }
 
 fn inspector_body(
