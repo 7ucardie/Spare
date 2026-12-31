@@ -110,6 +110,21 @@ pub struct Verdict {
     pub why: String,
 }
 
+impl Verdict {
+    /// What the word Safe leaves unsaid.
+    pub fn caveat(&self) -> &'static str {
+        if self.level != Level::Safe {
+            ""
+        } else if self.why.starts_with("Copy in ") {
+            "A synced folder is a copy, not a backup with a history: what is deleted or damaged here is soon deleted or damaged there, and Spare cannot see whether everything has been uploaded."
+        } else if self.why.starts_with("Copy on its git remote") {
+            "That goes for what git tracks, as of the last push or fetch: files git ignores are only here."
+        } else {
+            "Changes made since that backup are not in it."
+        }
+    }
+}
+
 /// What Time Machine has to offer a folder it includes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Backup {
@@ -453,6 +468,22 @@ mod tests {
                 why: why.to_string()
             }
         );
+    }
+
+    #[test]
+    fn safe_says_what_it_leaves_out() {
+        let v = |level, why: &str| Verdict {
+            level,
+            why: why.into(),
+        };
+        let git = v(Level::Safe, "Copy on its git remote: everything is pushed");
+        assert!(git.caveat().ends_with("files git ignores are only here."));
+        assert!(
+            v(Level::Safe, "Copy in iCloud Drive")
+                .caveat()
+                .starts_with("A synced folder is a copy")
+        );
+        assert_eq!(v(Level::AtRisk, "no git remote").caveat(), "");
     }
 
     #[test]

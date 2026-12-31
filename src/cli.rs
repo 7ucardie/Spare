@@ -316,7 +316,7 @@ pub fn json(g: &Gathered, o: &Opts, now: i64) -> String {
                 _ => "null".into(),
             };
             format!(
-                "{{\"path\":{},\"name\":{},\"verdict\":{},\"why\":{},\"repo\":{},\"cloud\":{},\"time_machine\":\"{}\",\"exclusion\":{},\"changed\":{},\"git\":{}}}",
+                "{{\"path\":{},\"name\":{},\"verdict\":{},\"why\":{},\"repo\":{},\"cloud\":{},\"time_machine\":\"{}\",\"exclusion\":{},\"changed\":{},\"git\":{},\"caveat\":{}}}",
                 json_str(&f.path.to_string_lossy()),
                 json_str(&f.name),
                 v.as_ref().map_or("null".into(), |v| json_str(v.level.label())),
@@ -326,7 +326,11 @@ pub fn json(g: &Gathered, o: &Opts, now: i64) -> String {
                 excluded_text(f),
                 f.exclusion.as_deref().map_or("null".into(), json_str),
                 f.changed.map_or("null".into(), |t| t.to_string()),
-                git
+                git,
+                v.as_ref()
+                    .map(|v| v.caveat())
+                    .filter(|c| !c.is_empty())
+                    .map_or("null".into(), json_str)
             )
         })
         .collect();
