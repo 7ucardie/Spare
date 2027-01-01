@@ -2460,7 +2460,7 @@ checksum = "73072a9470554c8e794778acece2312661218aaabb635600957d952cf01c716e"
 
 [[package]]
 name = "patina-spare"
-version = "0.5.9"
+version = "0.5.10"
 dependencies = [
  "eframe",
  "egui",
